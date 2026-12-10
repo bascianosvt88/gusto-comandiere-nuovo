@@ -7,6 +7,7 @@ name: Build Gusto Comandiere APK
     branches:
       - main
       - principale
+      - fix/safe-table-closure-nexi-20261210
 
 permissions:
   contents: read
@@ -68,6 +69,16 @@ jobs:
           fi
 
           echo "Collegamento stampa verificato."
+
+      - name: Installa bridge Android Nexi ECR-17 aggiornato
+        run: |
+          set -e
+          JAVA_FILE="$GRADLE_DIR/app/src/main/java/it/gusto/comandiere/MainActivity.java"
+          test -f android-patches/MainActivity.java
+          cp android-patches/MainActivity.java "$JAVA_FILE"
+          grep -q "GustoCleanter" "$JAVA_FILE"
+          grep -q "GustoNexi" "$JAVA_FILE"
+          echo "Bridge Android stampa e Nexi installati."
 
       - name: Aggiorna HTML del Comandiere
         run: |
