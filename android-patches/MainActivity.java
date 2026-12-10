@@ -17,7 +17,6 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.net.URL;
@@ -29,14 +28,11 @@ public class MainActivity extends Activity {
   private WebView web;
   private final ExecutorService printExecutor = Executors.newSingleThreadExecutor();
   private final ExecutorService paymentExecutor = Executors.newSingleThreadExecutor();
-  private final ExecutorService serverExecutor = Executors.newSingleThreadExecutor();
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
-  private static final int ECR_PORT = 8081;
+  private static final String POS_IP = "192.168.1.101";
+  private static final int POS_PORT = 8081;
   private static final String TERMINAL_ID = "86270853";
   private static final String CASH_REGISTER_ID = "00000001";
-  private volatile Socket posSocket;
-  private volatile ServerSocket ecrServer;
-  private volatile boolean serverRunning = false;
 
   @Override public void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
@@ -50,32 +46,6 @@ public class MainActivity extends Activity {
     web.setWebChromeClient(new WebChromeClient());
     setContentView(web);
     web.loadUrl("file:///android_asset/index.html");
-    startEcrServer();
-  }
-
-  private void startEcrServer() {
-    if (serverRunning) return;
-    serverRunning = true;
-    serverExecutor.execute(() -> {
-      try (ServerSocket server = new ServerSocket()) {
-        ecrServer = server;
-        server.setReuseAddress(true);
-        server.bind(new InetSocketAddress(ECR_PORT));
-        while (serverRunning && !isFinishing()) {
-          Socket incoming = server.accept();
-          incoming.setSoTimeout(120000);
-          Socket previous = posSocket;
-          if (previous != null) try { previous.close(); } catch (Exception ignored) {}
-          posSocket = incoming;
-          notifyJs("onConnection", "{\"connected\":true,\"port\":" + ECR_PORT + "}");
-        }
-      } catch (Exception e) {
-        notifyJs("onConnection", "{\"connected\":false,\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
-      } finally {
-        serverRunning = false;
-        ecrServer = null;
-      }
-    });
   }
 
   private void notifyJs(String method, String json) {
@@ -128,14 +98,11 @@ public class MainActivity extends Activity {
     }
   }
 
-  private Socket awaitPosConnection(long timeoutMs) throws Exception {
-    long deadline = System.currentTimeMillis() + timeoutMs;
-    while (System.currentTimeMillis() < deadline) {
-      Socket socket = posSocket;
-      if (socket != null && socket.isConnected() && !socket.isClosed()) return socket;
-      Thread.sleep(200);
-    }
-    throw new SocketTimeoutException("POS non collegato al Comandiere. Verifica PosConnector e IP/porta ECR.");
+  private Socket connectToPos() throws Exception {
+    Socket socket = new Socket();
+    socket.connect(new InetSocketAddress(POS_IP, POS_PORT), 5000);
+    socket.setSoTimeout(120000);
+    return socket;
   }
 
   private JSONObject requestStatus(Socket socket) throws Exception {
