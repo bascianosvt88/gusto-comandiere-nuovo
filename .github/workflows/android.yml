@@ -147,7 +147,8 @@ jobs:
           set -e
           test -n "$GUSTO_KEYSTORE_BASE64" || { echo "Manca il secret GUSTO_KEYSTORE_BASE64"; exit 1; }
           test -n "$GUSTO_KEYSTORE_PASSWORD" || { echo "Manca il secret GUSTO_KEYSTORE_PASSWORD"; exit 1; }
-          printf "%s" "$GUSTO_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/gusto-release.jks"
+          printf "%s" "$GUSTO_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "$RUNNER_TEMP/gusto-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/gusto-release.jks" -storepass "$GUSTO_KEYSTORE_PASSWORD" -alias gusto-release
           cat >> "$GRADLE_DIR/app/build.gradle" <<'EOF'
 
           android {
