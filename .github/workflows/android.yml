@@ -139,15 +139,47 @@ jobs:
         working-directory: ${{ env.GRADLE_DIR }}
         run: gradle clean --no-daemon
 
-      - name: Compila APK
+      - name: Configura firma Android release
+        env:
+          GUSTO_KEYSTORE_BASE64: ${{ secrets.GUSTO_KEYSTORE_BASE64 }}
+          GUSTO_KEYSTORE_PASSWORD: ${{ secrets.GUSTO_KEYSTORE_PASSWORD }}
+        run: |
+          set -e
+          test -n "$GUSTO_KEYSTORE_BASE64" || { echo "Manca il secret GUSTO_KEYSTORE_BASE64"; exit 1; }
+          test -n "$GUSTO_KEYSTORE_PASSWORD" || { echo "Manca il secret GUSTO_KEYSTORE_PASSWORD"; exit 1; }
+          echo "$GUSTO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/gusto-release.jks"
+          cat >> "$GRADLE_DIR/app/build.gradle" <<'EOF'
+
+          android {
+              signingConfigs {
+                  release {
+                      storeFile file(System.getenv("GITHUB_WORKSPACE") + "/gusto-release.jks")
+                      storePassword System.getenv("GUSTO_KEYSTORE_PASSWORD")
+                      keyAlias "gusto-release"
+                      keyPassword System.getenv("GUSTO_KEYSTORE_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                  }
+              }
+          }
+          EOF
+          cp "$RUNNER_TEMP/gusto-release.jks" "$GITHUB_WORKSPACE/gusto-release.jks"
+
+      - name: Compila APK firmato release
         working-directory: ${{ env.GRADLE_DIR }}
-        run: gradle assembleDebug --no-daemon
+        env:
+          GUSTO_KEYSTORE_PASSWORD: ${{ secrets.GUSTO_KEYSTORE_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
 
       - name: Verifica APK e HTML incorporato
         run: |
           set -e
 
-          APK="$GRADLE_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$GRADLE_DIR/app/build/outputs/apk/release/app-release.apk"
 
           test -f "$APK"
 
@@ -166,5 +198,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Gusto-Comandiere-APK
-          path: android-progetto/GustoComandiereAndroid/app/build/outputs/apk/debug/app-debug.apk
+          path: android-progetto/GustoComandiereAndroid/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
