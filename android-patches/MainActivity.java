@@ -65,8 +65,7 @@ public class MainActivity extends Activity {
         JSONObject result = new JSONObject();
         try {
           if (cents <= 0 || cents > 99999999) throw new Exception("Importo POS non valido");
-          Socket socket = awaitPosConnection(15000);
-          synchronized (socket) {
+          try (Socket socket = connectToPos()) {
             JSONObject status = requestStatus(socket);
             if (!"2".equals(status.optString("terminalStatus"))) {
               throw new Exception("POS non operativo o non allineato. Stato: " + status.optString("terminalStatus", "sconosciuto"));
@@ -87,8 +86,7 @@ public class MainActivity extends Activity {
       paymentExecutor.execute(() -> {
         JSONObject result = new JSONObject();
         try {
-          Socket socket = awaitPosConnection(15000);
-          synchronized (socket) { result = requestStatus(socket); }
+          try (Socket socket = connectToPos()) { result = requestStatus(socket); }
         } catch (Exception e) {
           try { result.put("ok", false); result.put("error", String.valueOf(e.getMessage())); }
           catch (Exception ignored) {}
