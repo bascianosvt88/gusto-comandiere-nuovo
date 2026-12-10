@@ -235,12 +235,8 @@ public class MainActivity extends Activity {
   }
 
   @Override protected void onDestroy() {
-    serverRunning = false;
-    try { if (posSocket != null) posSocket.close(); } catch (Exception ignored) {}
-    try { if (ecrServer != null) ecrServer.close(); } catch (Exception ignored) {}
     printExecutor.shutdownNow();
     paymentExecutor.shutdownNow();
-    serverExecutor.shutdownNow();
     super.onDestroy();
   }
 }
