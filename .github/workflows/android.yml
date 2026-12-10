@@ -70,7 +70,7 @@ jobs:
 
           echo "Collegamento stampa verificato."
 
-      - name: Installa bridge Android Nexi ECR-17 server TCP
+      - name: Installa bridge Android Nexi ECR-17 client TCP
         run: |
           set -e
           JAVA_FILE="$GRADLE_DIR/app/src/main/java/it/gusto/comandiere/MainActivity.java"
@@ -78,8 +78,10 @@ jobs:
           cp android-patches/MainActivity.java "$JAVA_FILE"
           grep -q "GustoCleanter" "$JAVA_FILE"
           grep -q "GustoNexi" "$JAVA_FILE"
-          grep -q "ServerSocket" "$JAVA_FILE"
-          echo "Bridge Nexi ECR-17 server TCP e stampa Cleanter verificati."
+          grep -q 'POS_IP = "192.168.1.101"' "$JAVA_FILE"
+          grep -q 'POS_PORT = 8081' "$JAVA_FILE"
+          grep -q "connectToPos" "$JAVA_FILE"
+          echo "Bridge Nexi ECR-17 client TCP e stampa Cleanter verificati."
 
       - name: Aggiorna HTML del Comandiere
         run: |
