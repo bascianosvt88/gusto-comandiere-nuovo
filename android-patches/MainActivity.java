@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
   private WebView web;
   private final ExecutorService printExecutor = Executors.newSingleThreadExecutor();
   private final ExecutorService paymentExecutor = Executors.newSingleThreadExecutor();
+  private final ExecutorService serverExecutor = Executors.newSingleThreadExecutor();
   private final Handler mainHandler = new Handler(Looper.getMainLooper());
   private static final int ECR_PORT = 8081;
   private static final String TERMINAL_ID = "86270853";
@@ -55,7 +56,7 @@ public class MainActivity extends Activity {
   private void startEcrServer() {
     if (serverRunning) return;
     serverRunning = true;
-    paymentExecutor.execute(() -> {
+    serverExecutor.execute(() -> {
       try (ServerSocket server = new ServerSocket()) {
         ecrServer = server;
         server.setReuseAddress(true);
@@ -274,6 +275,7 @@ public class MainActivity extends Activity {
     try { if (ecrServer != null) ecrServer.close(); } catch (Exception ignored) {}
     printExecutor.shutdownNow();
     paymentExecutor.shutdownNow();
+    serverExecutor.shutdownNow();
     super.onDestroy();
   }
 }
