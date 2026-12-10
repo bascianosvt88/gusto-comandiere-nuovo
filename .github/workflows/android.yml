@@ -139,48 +139,46 @@ jobs:
         working-directory: ${{ env.GRADLE_DIR }}
         run: gradle clean --no-daemon
 
-      - name: Configura firma Android release
-        env:
-          GUSTO_KEYSTORE_BASE64: ${{ secrets.GUSTO_KEYSTORE_BASE64 }}
-          GUSTO_KEYSTORE_PASSWORD: ${{ secrets.GUSTO_KEYSTORE_PASSWORD }}
+      - name: Configura firma Debug stabile (solo test)
+        working-directory: ${{ env.GRADLE_DIR }}
         run: |
           set -e
-          test -n "$GUSTO_KEYSTORE_BASE64" || { echo "Manca il secret GUSTO_KEYSTORE_BASE64"; exit 1; }
-          test -n "$GUSTO_KEYSTORE_PASSWORD" || { echo "Manca il secret GUSTO_KEYSTORE_PASSWORD"; exit 1; }
-          printf "%s" "$GUSTO_KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 --decode > "$RUNNER_TEMP/gusto-release.jks"
-          keytool -list -keystore "$RUNNER_TEMP/gusto-release.jks" -storepass "$GUSTO_KEYSTORE_PASSWORD" -alias gusto-release
-          cat >> "$GRADLE_DIR/app/build.gradle" <<'EOF'
+          base64 --decode "$GITHUB_WORKSPACE/android-patches/gusto-debug.keystore.base64" > gusto-debug.keystore
+          keytool -list -keystore gusto-debug.keystore -storepass android -alias androiddebugkey
+          cat >> app/build.gradle <<'EOF'
 
           android {
+              defaultConfig {
+                  applicationIdSuffix ".test"
+                  versionCode 2
+                  versionName "1.0-test"
+              }
               signingConfigs {
-                  release {
-                      storeFile file(System.getenv("GITHUB_WORKSPACE") + "/gusto-release.jks")
-                      storePassword System.getenv("GUSTO_KEYSTORE_PASSWORD")
-                      keyAlias "gusto-release"
-                      keyPassword System.getenv("GUSTO_KEYSTORE_PASSWORD")
+                  debug {
+                      storeFile file("$rootDir/gusto-debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
                   }
               }
               buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                      minifyEnabled false
+                  debug {
+                      signingConfig signingConfigs.debug
                   }
               }
           }
           EOF
-          cp "$RUNNER_TEMP/gusto-release.jks" "$GITHUB_WORKSPACE/gusto-release.jks"
+          sed -i 's/android:label="Gusto Comandiere"/android:label="Gusto Comandiere TEST"/' app/src/main/AndroidManifest.xml
 
-      - name: Compila APK firmato release
+      - name: Compila APK Debug di test
         working-directory: ${{ env.GRADLE_DIR }}
-        env:
-          GUSTO_KEYSTORE_PASSWORD: ${{ secrets.GUSTO_KEYSTORE_PASSWORD }}
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleDebug --no-daemon
 
       - name: Verifica APK e HTML incorporato
         run: |
           set -e
 
-          APK="$GRADLE_DIR/app/build/outputs/apk/release/app-release.apk"
+          APK="$GRADLE_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
           test -f "$APK"
 
@@ -198,6 +196,6 @@ jobs:
       - name: Pubblica APK
         uses: actions/upload-artifact@v4
         with:
-          name: Gusto-Comandiere-APK
-          path: android-progetto/GustoComandiereAndroid/app/build/outputs/apk/release/app-release.apk
+          name: Gusto-Comandiere-TEST-APK
+          path: android-progetto/GustoComandiereAndroid/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
